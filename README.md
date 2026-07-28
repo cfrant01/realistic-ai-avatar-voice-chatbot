@@ -47,7 +47,14 @@ copy .env.example .env
 
 4. Fill in `.env` with your real API keys and persona IDs.
 
-## Run
+## Run Options
+
+This project can run in two different LLM modes:
+
+- **Gemini mode** uses `anam_token_server.py` for chat responses and still uses OpenAI for speech transcription.
+- **OpenAI mode** uses `anam_openai_token_server.py` for both chat responses and speech transcription.
+
+Choose one backend server depending on which LLM you want powering the avatar conversation.
 
 Run the Gemini-backed server:
 
@@ -75,10 +82,9 @@ Copy `.env.example` to `.env` and set the required values:
 
 - `ANAM_API_KEY`: create it from the [Anam authentication docs](https://anam.ai/docs/javascript-sdk/authentication)
 - `ANAM_PERSONA_ID`: copy it from your Anam persona/project dashboard
-- `OPENAI_API_KEY`: create it from the [OpenAI API keys page](https://platform.openai.com/api-keys)
+- `OPENAI_API_KEY`: create it from the [OpenAI API keys page](https://platform.openai.com/api-keys). Required for OpenAI mode and for transcription in Gemini mode.
 - `GEMINI_API_KEY`: create it from the [Google AI Studio API keys page](https://aistudio.google.com/app/apikey) if using `anam_token_server.py`
 
-Do not commit `.env`. It contains private API keys and is intentionally ignored by Git.
 
 ## Security Notes
 
