@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avatar Chatbot – Anam</title>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e8e8e8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid #2a2a3a;
+      background: #161622;
+      flex-shrink: 0;
+    }
+    header .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #3d3d5c;
+      transition: background .3s;
+    }
+    header .dot.connected { background: #4ade80; }
+    header h1 { font-size: 15px; font-weight: 500; color: #c8c8e8; }
+    header .backend-url {
+      margin-left: auto;
+      display: flex; gap: 8px; align-items: center;
+    }
+    header input {
+      background: #0f1117; border: 1px solid #2a2a3a;
+      color: #c8c8e8; font-size: 13px;
+      padding: 5px 10px; border-radius: 6px; width: 220px;
+    }
+    header button.connect-btn {
+      font-size: 13px; padding: 5px 14px;
+      border-radius: 6px; border: 1px solid #3d3d5c;
+      background: transparent; color: #a0a0c0; cursor: pointer;
+    }
+    header button.connect-btn:hover { background: #2a2a3a; }
+    header button.connect-btn:disabled { opacity: .4; cursor: default; }
+
+    /* ── Main layout ── */
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Avatar panel ── */
+    #avatar-panel {
+      flex: 0 0 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 28px;
+      gap: 18px;
+      background: linear-gradient(180deg, #0c0c18 0%, #101020 100%);
+      border-right: 1px solid #2a2a3a;
+      position: relative;
+    }
+
+    /* Anam streams into this video element */
+    #persona-video {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 100px;
+      width: 100%;
+      height: calc(100% - 100px);
+      object-fit: cover;
+      background: #0c0c18;
+    }
+
+    .avatar-controls {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #status-label {
+      font-size: 12px;
+      color: #6060a0;
+      letter-spacing: .05em;
+    }
+
+    #mic-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid #3d3d5c;
+      background: #1a1a2e;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all .15s;
+      color: #888;
+      font-size: 22px;
+    }
+    #mic-btn:hover { border-color: #7c6fe0; color: #c0b8ff; }
+    #mic-btn:disabled { opacity: .4; cursor: default; }
+    #mic-btn.recording {
+      border-color: #f87171;
+      background: #2a1a1a;
+      color: #f87171;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248,113,113,.4); }
+      50% { box-shadow: 0 0 0 10px rgba(248,113,113,0); }
+    }
+
+    /* ── Chat panel ── */
+    #chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1e1e3a;
+      border: 1px solid #2e2e50;
+      color: #c8c8f0;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #181824;
+      border: 1px solid #2a2a40;
+      color: #d8d8f0;
+    }
+    .msg .label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      margin-bottom: 5px;
+      opacity: .5;
+      text-transform: uppercase;
+    }
+    .msg.user .label { color: #a0a0e0; }
+    .msg.assistant .label { color: #80c0ff; }
+
+    /* Bottom bar */
+    #bottom-bar {
+      padding: 14px 24px;
+      border-top: 1px solid #2a2a3a;
+      background: #161622;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #bottom-bar .hint {
+      font-size: 12px; color: #4a4a6a;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="dot" id="conn-dot"></div>
+  <h1>AI Assistant — Anam</h1>
+  <div class="backend-url">
+    <input type="text" id="backend-url" value="http://localhost:8000" />
+    <button class="connect-btn" id="connect-btn">Connect</button>
+  </div>
+</header>
+
+<!-- ── Main ── -->
+<main>
+
+  <!-- Avatar -->
+  <div id="avatar-panel">
+    <video id="persona-video" autoplay playsinline></video>
+    <div class="avatar-controls">
+      <button id="mic-btn" title="Hold Space or click and hold to speak" disabled>🎙</button>
+      <span id="status-label">idle</span>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat-panel">
+    <div id="messages">
+      <div class="msg assistant">
+        <div class="label">Assistant</div>
+        Γεια σου! Πάτησε "Connect" και κράτα πατημένο το μικρόφωνο ή το Space για να μιλήσεις.
+      </div>
+    </div>
+    <div id="bottom-bar">
+      <span class="hint" id="conn-hint">Not connected — click Connect</span>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Main script ── -->
+<script type="module">
+import { createClient } from "https://esm.sh/@anam-ai/js-sdk@latest";
+
+const BACKEND_DEFAULT = "http://localhost:8000";
+
+const connDot      = document.getElementById("conn-dot");
+const connHint     = document.getElementById("conn-hint");
+const statusLabel  = document.getElementById("status-label");
+const messages     = document.getElementById("messages");
+const backendInput = document.getElementById("backend-url");
+const connectBtn   = document.getElementById("connect-btn");
+const videoEl      = document.getElementById("persona-video");
+const micBtn       = document.getElementById("mic-btn");
+
+let anamClient = null;
+let conversation = []; // {role: "user"|"assistant", content: "..."}
+let activeBackendUrl = BACKEND_DEFAULT;
+let mediaStream = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+
+function setStatus(s) {
+  statusLabel.textContent = s;
+}
+
+function addMessage(role, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = `<div class="label">${role === "user" ? "You" : "Assistant"}</div>${text}`;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function getSessionToken(backendUrl) {
+  const res = await fetch(backendUrl + "/api/anam-session-token", { method: "POST" });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(`Failed to get session token: ${res.status} ${detail}`);
+  }
+  const data = await res.json();
+  return data.sessionToken;
+}
+
+async function askOurLLM(backendUrl) {
+  const res = await fetch(backendUrl + "/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: conversation }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(`Chat request failed: ${res.status} ${detail}`);
+  }
+  const data = await res.json();
+  return data.reply;
+}
+
+async function transcribeAudio(backendUrl, blob) {
+  const formData = new FormData();
+  formData.append("audio", blob, "speech.webm");
+
+  const res = await fetch(backendUrl + "/api/transcribe", {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(`Transcription failed: ${res.status} ${detail}`);
+  }
+  const data = await res.json();
+  return data.text;
+}
+
+function pickAudioMimeType() {
+  const options = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+  ];
+  return options.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+async function getMic() {
+  if (mediaStream) return mediaStream;
+  mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  return mediaStream;
+}
+
+async function silenceAnamInput() {
+  if (!anamClient) return;
+
+  const disableCalls = [
+    ["setInputAudioEnabled", false],
+    ["setMicrophoneEnabled", false],
+    ["setMicEnabled", false],
+    ["muteInputAudio", true],
+    ["muteMicrophone", true],
+    ["stopListening"],
+    ["stopInputAudio"],
+    ["stopAudioInput"],
+    ["disableInputAudio"],
+  ];
+
+  for (const [method, arg] of disableCalls) {
+    if (typeof anamClient[method] !== "function") continue;
+    try {
+      if (arg === undefined) {
+        await anamClient[method]();
+      } else {
+        await anamClient[method](arg);
+      }
+      console.log(`Disabled Anam input via ${method}`);
+    } catch (err) {
+      console.debug(`Anam input disable method failed: ${method}`, err);
+    }
+  }
+
+  const possibleStreams = [
+    anamClient.inputAudioState?.stream,
+    anamClient.inputAudioState?.mediaStream,
+    anamClient.inputAudioState?.microphoneStream,
+    anamClient.microphoneStream,
+    anamClient.mediaStream,
+  ];
+
+  for (const stream of possibleStreams) {
+    if (!stream || typeof stream.getAudioTracks !== "function") continue;
+    for (const track of stream.getAudioTracks()) {
+      track.enabled = false;
+      try {
+        track.stop();
+      } catch (_) {}
+    }
+    console.log("Disabled Anam-owned microphone stream");
+  }
+}
+
+async function processVoiceMessage(blob) {
+  setStatus("transcribing");
+  const transcript = await transcribeAudio(activeBackendUrl, blob);
+  addMessage("user", transcript);
+  conversation.push({ role: "user", content: transcript });
+
+  setStatus("thinking");
+  const reply = await askOurLLM(activeBackendUrl);
+  conversation.push({ role: "assistant", content: reply });
+  addMessage("assistant", reply);
+
+  setStatus("speaking");
+  await anamClient.talk(reply);
+  setStatus("listening");
+}
+
+async function startRecording() {
+  if (!anamClient || isRecording) return;
+
+  try {
+    const stream = await getMic();
+    recordedChunks = [];
+    isRecording = true;
+    micBtn.classList.add("recording");
+    setStatus("recording");
+    connHint.textContent = "Recording Greek audio...";
+
+    const mimeType = pickAudioMimeType();
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    mediaRecorder.ondataavailable = event => {
+      if (event.data.size > 0) recordedChunks.push(event.data);
+    };
+    mediaRecorder.start(250);
+  } catch (err) {
+    console.error("Mic error:", err);
+    isRecording = false;
+    micBtn.classList.remove("recording");
+    connHint.textContent = "⚠ " + err.message;
+    setStatus("error");
+  }
+}
+
+async function stopRecordingAndSend() {
+  if (!isRecording || !mediaRecorder) return;
+
+  isRecording = false;
+  micBtn.classList.remove("recording");
+  setStatus("processing");
+  connHint.textContent = "Transcribing with OpenAI...";
+
+  await new Promise(resolve => {
+    mediaRecorder.onstop = resolve;
+    mediaRecorder.stop();
+  });
+
+  const type = mediaRecorder.mimeType || "audio/webm";
+  const blob = new Blob(recordedChunks, { type });
+  recordedChunks = [];
+
+  try {
+    await processVoiceMessage(blob);
+    connHint.textContent = "✓ Connected — hold mic or Space to speak";
+  } catch (err) {
+    console.error("Voice turn error:", err);
+    addMessage("assistant", "⚠ " + err.message);
+    connHint.textContent = "⚠ " + err.message;
+    setStatus("error");
+  }
+}
+
+async function connect() {
+  const backendUrl = backendInput.value.trim() || BACKEND_DEFAULT;
+  activeBackendUrl = backendUrl;
+  connectBtn.disabled = true;
+  connHint.textContent = "Requesting session token…";
+  setStatus("connecting");
+
+  try {
+    const sessionToken = await getSessionToken(backendUrl);
+
+    connHint.textContent = "Starting avatar stream…";
+    // disableBrains stops Anam's own LLM. We use Anam only for avatar
+    // streaming and talk(); OpenAI handles Greek transcription and replies.
+    anamClient = createClient(sessionToken, { disableBrains: true });
+    console.log("Anam client created with disableBrains: true", anamClient);
+
+    await anamClient.streamToVideoElement("persona-video");
+    await silenceAnamInput();
+
+    connDot.classList.add("connected");
+    connHint.textContent = "✓ Connected — hold mic or Space to speak";
+    setStatus("listening");
+    connectBtn.textContent = "Disconnect";
+    micBtn.disabled = false;
+  } catch (err) {
+    console.error("Anam connect error:", err);
+    connHint.textContent = "⚠ " + err.message;
+    setStatus("error");
+  } finally {
+    connectBtn.disabled = false;
+  }
+}
+
+async function disconnect() {
+  if (isRecording) {
+    await stopRecordingAndSend();
+  }
+  if (anamClient) {
+    await anamClient.stopStreaming();
+    anamClient = null;
+  }
+  conversation = [];
+  connDot.classList.remove("connected");
+  connHint.textContent = "Not connected — click Connect";
+  setStatus("idle");
+  connectBtn.textContent = "Connect";
+  micBtn.disabled = true;
+}
+
+connectBtn.addEventListener("click", () => {
+  if (anamClient) {
+    disconnect();
+  } else {
+    connect();
+  }
+});
+
+micBtn.addEventListener("mousedown", () => startRecording());
+micBtn.addEventListener("mouseup", () => stopRecordingAndSend());
+micBtn.addEventListener("mouseleave", () => {
+  if (isRecording) stopRecordingAndSend();
+});
+micBtn.addEventListener("touchstart", event => {
+  event.preventDefault();
+  startRecording();
+}, { passive: false });
+micBtn.addEventListener("touchend", event => {
+  event.preventDefault();
+  stopRecordingAndSend();
+}, { passive: false });
+
+document.addEventListener("keydown", event => {
+  if (event.code === "Space" && !event.repeat && anamClient && !isRecording) {
+    event.preventDefault();
+    startRecording();
+  }
+});
+document.addEventListener("keyup", event => {
+  if (event.code === "Space" && isRecording) {
+    event.preventDefault();
+    stopRecordingAndSend();
+  }
+});
+</script>
+
+</body>
+</html>
