@@ -98,3 +98,7 @@ Copy `.env.example` to `.env` and set the required values:
 - `realistic-ai-avatar-voice-chatbot`
 - `anam-ai-avatar-voice-chatbot`
 - `voice-avatar-medical-assistant`
+
+## Demo
+
+[Download the avatar chatbot demo video](https://github.com/cfrant01/realistic-ai-avatar-voice-chatbot/releases/download/demo/Avatar_convo_DoctorAss.mp4) (70 MB).
