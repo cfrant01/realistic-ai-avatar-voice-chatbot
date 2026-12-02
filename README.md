@@ -102,3 +102,5 @@ Copy `.env.example` to `.env` and set the required values:
 ## Demo
 
 [Download the avatar chatbot demo video](https://github.com/cfrant01/realistic-ai-avatar-voice-chatbot/releases/download/demo/Avatar_convo_DoctorAss.mp4) (70 MB).
+
+https://github.com/user-attachments/assets/40b8446d-0782-410b-baf6-50b341741a77
